@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
+  <style> 
+    body { margin: 0; overflow: hidden; background: #000; } 
+    canvas { transform: scaleX(-1); } 
+  </style>
+</head>
+<body>
+<script>
+let handResults = [];
+let angle = 0;
+let videoElement;
+
+// 1. Set maxNumHands to 2
+const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+hands.setOptions({ 
+  maxNumHands: 2, 
+  modelComplexity: 1, 
+  minDetectionConfidence: 0.7,
+  minTrackingConfidence: 0.7 
+});
+hands.onResults(results => { handResults = results.multiHandLandmarks; });
+
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  angleMode(DEGREES);
+
+  videoElement = createCapture(VIDEO);
+  videoElement.size(1280, 720);
+  videoElement.hide();
+
+  const camera = new Camera(videoElement.elt, {
+    onFrame: async () => { await hands.send({image: videoElement.elt}); },
+    width: 1280, height: 720
+  });
+  camera.start();
+}
+
+function draw() {
+  image(videoElement, 0, 0, width, height);
+  angle += 3;
+
+  // 2. Loop through all detected hands
+  if (handResults && handResults.length > 0) {
+    for (let points of handResults) {
+      const palmX = points[9].x * width;
+      const palmY = points[9].y * height;
+
+      // Distance between Index (8) and Thumb (4)
+      let d = dist(points[8].x, points[8].y, points[4].x, points[4].y);
+      // Check if Middle finger is extended
+      let isMiddleUp = points[12].y < points[10].y;
+
+      // Draw effects based on individual hand gestures
+      if (d < 0.05) {
+        drawPortal(palmX, palmY);
+      } else if (isMiddleUp) {
+        drawShield(palmX, palmY);
+      } else {
+        drawRings(palmX, palmY);
+      }
+    }
+  }
+}
+
+function drawShield(x, y) {
+  push();
+  translate(x, y);
+  rotate(angle);
+  stroke(0, 200, 255);
+  strokeWeight(4);
+  noFill();
+  drawingContext.shadowBlur = 25;
+  drawingContext.shadowColor = 'cyan';
+  ellipse(0, 0, 200);
+  for(let i=0; i<6; i++) {
+    rotate(60);
+    rect(-50, -50, 100, 100);
+  }
+  pop();
+}
+
+function drawPortal(x, y) {
+  push();
+  translate(x, y);
+  rotate(angle * 2);
+  stroke(255, 255, 100);
+  drawingContext.shadowBlur = 15;
+  drawingContext.shadowColor = 'yellow';
+  for(let i=0; i<12; i++) {
+    rotate(30);
+    line(20, 0, 60, 0);
+    ellipse(70, 0, 5, 5);
+  }
+  pop();
+}
+
+function drawRings(x, y) {
+  push();
+  translate(x, y);
+  noFill();
+  stroke(255, 50, 0);
+  drawingContext.shadowBlur = 10;
+  drawingContext.shadowColor = 'red';
+  for(let i=1; i<4; i++) {
+    ellipse(0, 0, i * 40 + (angle % 40));
+  }
+  pop();
+}
+
+function windowResized() { resizeCanvas(windowWidth, windowHeight); }
+</script>
+</body>
+</html>
